@@ -1,0 +1,7 @@
+CREATE TABLE exchange_rates (
+	id INT IDENTITY(1,1) PRIMARY KEY,
+	fetched_at DATETIME2 NOT NULL,
+	base CHAR(3) NOT NULL,
+	target CHAR(3) NOT NULL,
+	rate DECIMAL(18,4) NOT NULL
+	);
