@@ -3,15 +3,16 @@
 import requests
 import csv
 import logging
-import pyodbc  # NEW
+import pyodbc
 from datetime import datetime
 from pathlib import Path
 
 #Variables used in the script
 API_ENDPOINT = 'https://open.er-api.com/v6/latest/USD'
 CSV_FILE = Path('exchange_rates.csv')
+TARGETS = ['NGN', 'EUR']  # add more currency codes here later
 
-# NEW: connection details for SQL Server (Windows login, so no password in the code)
+# connection details for SQL Server (Windows login, so no password in the code)
 CONN_STR = (
     "DRIVER={ODBC Driver 17 for SQL Server};"
     "SERVER=localhost;"
@@ -27,45 +28,46 @@ logging.basicConfig(
     format='%(asctime)s %(levelname)s %(message)s'
 )
 
-#Make the code run daily and retrieve the latest data from the API endpoint.
 #Fetch data from the API endpoint
-def fetch_exchange_rate():
+def fetch_exchange_rates():
     response = requests.get(API_ENDPOINT, timeout=10)
     response.raise_for_status()  # Raise an error for bad responses
     json_data = response.json()
-    #Clean the data gotten from the endpoint.
-    return json_data['rates']['NGN']
+    #Keep only the currencies we want
+    return {code: json_data['rates'][code] for code in TARGETS}
 
 #Store the data in a file for future use.
-def save_rate(rate):
+def save_rates(rates, fetched_at):
     new_file = not CSV_FILE.exists()
     with open(CSV_FILE, 'a', newline="") as f:
         writer = csv.writer(f)
         if new_file:
             writer.writerow(['fetched_at', 'base', 'target', 'rate'])
-        writer.writerow([datetime.now().isoformat(timespec='seconds'), 'USD', 'NGN', rate])
+        for code, rate in rates.items():
+            writer.writerow([fetched_at.isoformat(timespec='seconds'), 'USD', code, rate])
 
-# NEW: save the rate straight into SQL Server
-def save_to_sql(rate):
+#Save the rates straight into SQL Server (one row per currency)
+def save_to_sql(rates, fetched_at):
     with pyodbc.connect(CONN_STR) as conn:
         cursor = conn.cursor()
-        cursor.execute(
-            "INSERT INTO exchange_rates (fetched_at, base, target, rate) VALUES (?, ?, ?, ?)",
-            datetime.now(), 'USD', 'NGN', rate
-        )
+        for code, rate in rates.items():
+            cursor.execute(
+                "INSERT INTO exchange_rates (fetched_at, base, target, rate) VALUES (?, ?, ?, ?)",
+                fetched_at, 'USD', code, rate
+            )
         conn.commit()
-
-#At the end of the week, send an email to the user with the data collected and the file attached to it.
 
 #Call all your functions here:
 def main():
     logging.info("Run Started")
     try:
-        rate = fetch_exchange_rate()
-        save_rate(rate)
-        save_to_sql(rate)  # NEW
-        logging.info("Saved rate %s", rate)
-        print(f"1 USD = {rate} NGN")
+        rates = fetch_exchange_rates()
+        fetched_at = datetime.now()
+        save_rates(rates, fetched_at)
+        save_to_sql(rates, fetched_at)
+        logging.info("Saved rates %s", rates)
+        for code, rate in rates.items():
+            print(f"1 USD = {rate} {code}")
     except Exception:
         logging.exception("Run Failed.")
         raise
