@@ -19,3 +19,8 @@
 2026-12-25 19:36:21,063 INFO Run Started
 2026-12-25 19:36:23,294 INFO Saved rates {'NGN': 1395.704649, 'EUR': 0.934272}
 2026-12-25 19:36:23,295 INFO Run Finished
+2026-12-26 04:15:39,034 INFO Run Started
+2026-12-26 04:15:40,432 INFO Skipped NGN: already saved today
+2026-12-26 04:15:40,433 INFO Skipped EUR: already saved today
+2026-12-26 04:15:40,434 INFO Nothing new to save
+2026-12-26 04:15:40,434 INFO Run Finished
